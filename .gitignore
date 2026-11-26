@@ -1,0 +1,14 @@
+node_modules/
+dist/
+out/
+exports/
+.env
+.env.*
+*.local.json
+settings.json
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

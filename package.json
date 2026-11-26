@@ -1,0 +1,56 @@
+{
+  "name": "splunk-synthetics-extractor",
+  "version": "1.0.0",
+  "description": "Desktop tool to extract Splunk Observability Synthetics run data and compute downtime / availability.",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "start:wsl": "electron . --no-sandbox --disable-gpu",
+    "test": "node --test",
+    "dist": "electron-builder",
+    "dist:win": "electron-builder --win",
+    "dist:mac": "electron-builder --mac",
+    "dist:linux": "electron-builder --linux"
+  },
+  "build": {
+    "appId": "com.example.synthetics-extractor",
+    "productName": "Synthetics Extractor",
+    "files": [
+      "main.js",
+      "preload.js",
+      "src/**",
+      "renderer/**"
+    ],
+    "directories": {
+      "buildResources": "build",
+      "output": "dist"
+    },
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "mac": {
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "category": "public.app-category.developer-tools"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Utility",
+      "maintainer": "Synthetics Extractor"
+    }
+  },
+  "license": "UNLICENSED",
+  "private": true,
+  "devDependencies": {
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0"
+  }
+}
