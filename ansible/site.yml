@@ -1,0 +1,14 @@
+---
+# Deploys the Synthetics extractor service (Docker) to headless Linux servers.
+#   ansible-playbook site.yml --ask-vault-pass            (or --vault-password-file ~/.vault_pass)
+#   ansible-playbook site.yml --check --diff              dry run
+#   ansible-playbook site.yml --tags config               update .env/config only and restart
+#   ansible-playbook site.yml -e synth_state=absent       stop and remove the container (data volume kept)
+- name: Deploy Synthetics extractor
+  hosts: synthetics
+  become: true
+  roles:
+    - role: docker
+      when: synth_install_docker | default(true) | bool
+      tags: [docker]
+    - synthetics_extractor

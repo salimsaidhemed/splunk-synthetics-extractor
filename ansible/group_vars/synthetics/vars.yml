@@ -1,0 +1,23 @@
+---
+# Non-secret settings for the "synthetics" group. Secrets live in vault.yml (encrypted).
+synth_splunk_realm: eu0
+synth_schedule_cron: "0 2 2 * *"
+synth_tz: UTC
+synth_delivery_type: teams        # teams | folder | none
+synth_catch_up_months: 3
+synth_test_ids: "34774"   # per project: comma-separated test IDs, e.g. "1234,5678"
+
+# Behind a TLS-inspecting proxy: path (on the machine running ansible) to the corporate root CA, PEM format.
+# synth_ca_bundle_src: "{{ playbook_dir }}/files/corp-ca.pem"
+
+# Outbound proxy for the container (needs Node >= 22.21, which node:22-slim provides).
+# synth_https_proxy: http://proxy.example.internal:3128
+# synth_no_proxy: localhost,127.0.0.1
+
+# Which synthetic tests, maintenance windows etc. (written to deploy/config.json; no secrets here)
+synth_config:
+  tests: { all: true }
+  granularity: day
+  maintenance: []
+  delivery:
+    teams: { includeRuns: false, maxPayloadBytes: 24000 }

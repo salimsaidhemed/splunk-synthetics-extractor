@@ -1,0 +1,31 @@
+---
+synth_state: present            # present | absent
+synth_app_dir: /opt/synthetics-extractor
+synth_project_name: synthetics-extractor
+synth_install_docker: true      # site.yml runs the `docker` role first (no-op if Docker + compose already exist)
+
+synth_splunk_realm: eu0
+synth_schedule_cron: "0 2 2 * *"
+synth_tz: UTC
+synth_delivery_type: teams
+synth_catch_up_months: 3
+synth_test_ids: ""               # comma-separated Synthetics test IDs for this project, e.g. "1234,5678"; empty = use synth_config.tests
+synth_log_level: info
+
+# Secrets: define in an ansible-vault file (see group_vars/synthetics/vault.example.yml)
+synth_splunk_token: "{{ vault_splunk_token | default('') }}"
+synth_teams_webhook_url: "{{ vault_teams_webhook_url | default('') }}"
+
+# Optional TLS / proxy settings
+synth_ca_bundle_src: ""
+synth_https_proxy: ""
+synth_no_proxy: "localhost,127.0.0.1"
+
+# Written to deploy/config.json (must not contain secrets)
+synth_config:
+  tests: { all: true }
+  granularity: day
+  maintenance: []
+
+# Mount a host folder at /delivery for delivery type "folder"
+synth_folder_delivery_path: ""

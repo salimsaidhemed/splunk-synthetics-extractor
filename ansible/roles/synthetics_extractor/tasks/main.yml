@@ -1,0 +1,137 @@
+---
+- name: Check that Docker and the compose plugin are available
+  ansible.builtin.command: docker compose version
+  register: synth_compose_check
+  changed_when: false
+  failed_when: synth_compose_check.rc != 0
+  check_mode: false
+  tags: [always]
+
+- name: Remove the service (data volume is kept)
+  community.docker.docker_compose_v2:
+    project_src: "{{ synth_app_dir }}"
+    project_name: "{{ synth_project_name }}"
+    state: absent
+  when: synth_state == 'absent'
+
+- name: Deploy
+  when: synth_state == 'present'
+  block:
+    - name: Validate required secrets and settings
+      ansible.builtin.assert:
+        that:
+          - synth_splunk_token | length > 0
+          - synth_delivery_type != 'teams' or synth_teams_webhook_url | length > 0
+          - synth_delivery_type != 'folder' or synth_folder_delivery_path | length > 0
+          - synth_delivery_type in ['teams', 'folder', 'none']
+        fail_msg: "vault_splunk_token / vault_teams_webhook_url (or synth_folder_delivery_path) are not set; see group_vars/synthetics/vault.example.yml"
+        quiet: true
+      tags: [config]
+
+    - name: Create application directories
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: directory
+        mode: "{{ item.mode }}"
+      loop:
+        - { path: "{{ synth_app_dir }}", mode: "0750" }
+        - { path: "{{ synth_app_dir }}/deploy", mode: "0755" }
+        - { path: "{{ synth_app_dir }}/certs", mode: "0755" }
+
+    - name: Verify the source tree on the control node is complete
+      ansible.builtin.stat:
+        path: "{{ playbook_dir }}/../src/service/cli.js"
+      delegate_to: localhost
+      become: false
+      register: synth_src_cli
+      check_mode: false
+
+    - name: Fail early if src/service is missing locally
+      ansible.builtin.assert:
+        that: synth_src_cli.stat.exists
+        fail_msg: "{{ playbook_dir }}/../src/service/cli.js not found. Run the playbook from a full checkout that includes src/service (commit/pull it first)."
+        quiet: true
+
+    - name: Copy application source (Dockerfile, package.json, src, compose file)
+      ansible.builtin.copy:
+        src: "{{ item.src }}"
+        dest: "{{ synth_app_dir }}/{{ item.dest }}"
+        mode: preserve
+      loop:
+        - { src: "{{ playbook_dir }}/../Dockerfile", dest: Dockerfile }
+        - { src: "{{ playbook_dir }}/../package.json", dest: package.json }
+        - { src: "{{ playbook_dir }}/../docker-compose.yml", dest: docker-compose.yml }
+        - { src: "{{ playbook_dir }}/../.dockerignore", dest: .dockerignore }
+        - { src: "{{ playbook_dir }}/../src/", dest: src/ }
+      notify: Rebuild service
+
+    - name: Install corporate CA bundle
+      ansible.builtin.copy:
+        src: "{{ synth_ca_bundle_src }}"
+        dest: "{{ synth_app_dir }}/certs/corp-ca.pem"
+        mode: "0644"
+      when: synth_ca_bundle_src | length > 0
+      notify: Restart service
+      tags: [config, tls]
+
+    - name: Build effective service config
+      ansible.builtin.set_fact:
+        synth_config_effective: >-
+          {{ synth_config | combine({'realm': synth_splunk_realm,
+                                     'delivery': (synth_config.delivery | default({})) | combine({'type': synth_delivery_type, 'folder': {'path': '/delivery'}}, recursive=true)},
+                                    recursive=true) }}
+      tags: [config]
+
+    - name: Write service config (no secrets)
+      ansible.builtin.template:
+        src: config.json.j2
+        dest: "{{ synth_app_dir }}/deploy/config.json"
+        mode: "0644"
+      notify: Restart service
+      tags: [config]
+
+    - name: Write environment file with secrets
+      ansible.builtin.template:
+        src: env.j2
+        dest: "{{ synth_app_dir }}/.env"
+        mode: "0600"
+        owner: root
+        group: root
+      no_log: true
+      notify: Restart service
+      tags: [config]
+
+    - name: Write compose override
+      ansible.builtin.template:
+        src: docker-compose.override.yml.j2
+        dest: "{{ synth_app_dir }}/docker-compose.override.yml"
+        mode: "0644"
+      notify: Restart service
+      tags: [config]
+
+    - name: Flush handlers before starting
+      ansible.builtin.meta: flush_handlers
+
+    - name: Build and start the service
+      community.docker.docker_compose_v2:
+        project_src: "{{ synth_app_dir }}"
+        project_name: "{{ synth_project_name }}"
+        state: present
+        build: always
+        recreate: auto
+      register: synth_up
+      tags: [config]
+
+    - name: Validate the configuration inside the container
+      ansible.builtin.command: >-
+        docker compose -p {{ synth_project_name }} run --rm --no-deps synthetics-extractor node src/service/cli.js check
+      args:
+        chdir: "{{ synth_app_dir }}"
+      register: synth_check
+      changed_when: false
+      check_mode: false
+      tags: [config]
+
+    - name: Show check result
+      ansible.builtin.debug:
+        msg: "{{ (synth_check.stdout_lines | default([]))[-1] | default('') }}"

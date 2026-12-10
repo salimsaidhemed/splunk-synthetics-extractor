@@ -1,0 +1,4 @@
+---
+# Copy to vault.yml, fill in, then encrypt:  ansible-vault encrypt group_vars/synthetics/vault.yml
+vault_splunk_token: "REPLACE_ME"
+vault_teams_webhook_url: "https://REPLACE_ME"

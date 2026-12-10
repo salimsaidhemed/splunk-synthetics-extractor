@@ -1,0 +1,14 @@
+node_modules
+dist
+.git
+.github
+renderer
+build
+test
+exports
+secrets
+deploy/config.json
+.env*
+*.md
+main.js
+preload.js

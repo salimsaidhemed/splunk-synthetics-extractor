@@ -1,0 +1,15 @@
+---
+# official: Docker's apt/yum repository (docker-ce + compose plugin, needs access to download.docker.com)
+# distro:   packages from the OS repositories (Debian/Ubuntu only; works with an internal mirror)
+docker_install_method: official
+docker_packages:
+  - docker-ce
+  - docker-ce-cli
+  - containerd.io
+  - docker-buildx-plugin
+  - docker-compose-plugin
+docker_distro_packages: [docker.io, docker-compose-v2]
+# Users added to the docker group (they must log in again)
+docker_users: []
+# Optional /etc/docker/daemon.json content, e.g. {"log-driver": "json-file", "log-opts": {"max-size": "10m", "max-file": "3"}}
+docker_daemon_config: {}

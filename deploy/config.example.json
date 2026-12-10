@@ -1,0 +1,16 @@
+{
+  "realm": "eu0",
+  "tests": { "all": true },
+  "schedule": { "cron": "0 2 2 * *", "catchUpMonths": 3, "retryMinutes": 60 },
+  "options": { "rule": "all", "gapAsDown": false, "concurrency": 4 },
+  "granularity": "day",
+  "maintenance": [
+    { "start": "2026-11-07T20:00:00Z", "end": "2026-11-07T22:00:00Z", "note": "Planned platform upgrade (outside Business Hours)" }
+  ],
+  "delivery": {
+    "type": "teams",
+    "teams": { "includeRuns": false, "maxPayloadBytes": 24000, "maxChunksPerFile": 200, "delayMs": 500 },
+    "folder": { "path": "/delivery" }
+  },
+  "alert": { "webhookUrl": "" }
+}

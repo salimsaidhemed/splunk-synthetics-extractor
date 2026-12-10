@@ -1,0 +1,61 @@
+---
+- name: Check for an existing Docker compose plugin
+  ansible.builtin.command: docker compose version
+  register: docker_existing
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Install Docker
+  when: docker_existing.rc != 0
+  block:
+    - name: Install from distro packages
+      ansible.builtin.apt:
+        name: "{{ docker_distro_packages }}"
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+      when: docker_install_method == 'distro' and ansible_os_family == 'Debian'
+
+    - name: Install from the official Docker repository
+      ansible.builtin.include_tasks:
+        file: "{{ 'apt.yml' if ansible_os_family == 'Debian' else 'rpm.yml' }}"
+      when: docker_install_method == 'official'
+
+    - name: Fail on unsupported combination
+      ansible.builtin.fail:
+        msg: "docker_install_method=distro is only supported on Debian/Ubuntu."
+      when: docker_install_method == 'distro' and ansible_os_family != 'Debian'
+
+- name: Create /etc/docker
+  ansible.builtin.file:
+    path: /etc/docker
+    state: directory
+    mode: "0755"
+  when: docker_daemon_config | length > 0
+
+- name: Write daemon.json
+  ansible.builtin.copy:
+    content: "{{ docker_daemon_config | to_nice_json }}\n"
+    dest: /etc/docker/daemon.json
+    mode: "0644"
+  when: docker_daemon_config | length > 0
+  notify: Restart docker
+
+- name: Enable and start Docker
+  ansible.builtin.service:
+    name: docker
+    state: started
+    enabled: true
+
+- name: Add users to the docker group
+  ansible.builtin.user:
+    name: "{{ item }}"
+    groups: docker
+    append: true
+  loop: "{{ docker_users }}"
+
+- name: Verify docker compose works
+  ansible.builtin.command: docker compose version
+  changed_when: false
+  check_mode: false

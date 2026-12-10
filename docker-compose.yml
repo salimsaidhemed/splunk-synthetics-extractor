@@ -1,0 +1,14 @@
+services:
+  synthetics-extractor:
+    build: .
+    image: synthetics-extractor:latest
+    restart: unless-stopped
+    env_file: .env            # SPLUNK_REALM, SPLUNK_TOKEN, TEAMS_WEBHOOK_URL, SCHEDULE_CRON, TZ ... (git-ignored)
+    volumes:
+      - ./deploy/config.json:/config/config.json:ro
+      - extractor-data:/data
+      # Fallback delivery (DELIVERY_TYPE=folder): mount a local/network share and set delivery.folder.path to /delivery
+      # - /path/to/share:/delivery
+
+volumes:
+  extractor-data:

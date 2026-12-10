@@ -71,6 +71,14 @@ test('hourly round-robin test (one run per hour) works with matching interval', 
   assert.equal(r.dataGaps.length, 0);
 });
 
+test('days with no runs are excluded from TM unless gaps count as downtime', () => {
+  const r = computeAvailability({ ...base, runs: [], options: {} });
+  assert.equal(r.totalMinutes, 0);
+  assert.equal(r.availabilityPct, null);
+  const g = computeAvailability({ ...base, runs: [], options: { gapAsDown: true } });
+  assert.ok(g.totalMinutes > 0);
+});
+
 test('manual runs ignored by default; runs outside period ignored', () => {
   const runs = [
     { timestamp: new Date(P0 + 1000).toISOString(), success: false, triggerType: 'manual' },
@@ -80,6 +88,14 @@ test('manual runs ignored by default; runs outside period ignored', () => {
 });
 
 test('business hours overlap and warning', () => {
+  const j = computeAvailability({
+    test: { id: 1, name: 't', frequency: 5 }, runs: [],
+    periodStart: Date.parse('2026-10-01T00:00:00Z'), periodEnd: Date.parse('2026-10-02T00:00:00Z'),
+    maintenance: [{ start: '2026-10-01T08:00:00Z', end: '2026-10-01T10:00:00Z', note: 'Release 42' }],
+  });
+  assert.equal(j.maintenanceWindows[0].justification, 'Release 42');
+  assert.equal(j.maintenanceWindows[0].businessHoursMinutes, 60);
+  assert.match(j.warnings[0], /justification: Release 42/);
   // Thu 2026-10-01 08:00-10:00 UTC overlaps 60 min
   assert.equal(businessHoursOverlapMinutes(Date.parse('2026-10-01T08:00:00Z'), Date.parse('2026-10-01T10:00:00Z')), 60);
   // Saturday is free

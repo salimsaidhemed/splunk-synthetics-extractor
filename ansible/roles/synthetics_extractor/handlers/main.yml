@@ -1,0 +1,9 @@
+---
+- name: Restart service
+  community.docker.docker_compose_v2:
+    project_src: "{{ synth_app_dir }}"
+    project_name: "{{ synth_project_name }}"
+    state: present
+    build: always
+    recreate: always
+  listen: Rebuild service

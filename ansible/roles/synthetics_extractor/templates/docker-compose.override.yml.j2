@@ -1,0 +1,13 @@
+# Managed by Ansible - host-specific additions to docker-compose.yml
+services:
+  synthetics-extractor:
+    restart: unless-stopped
+{% if synth_ca_bundle_src | length > 0 or synth_folder_delivery_path | length > 0 %}
+    volumes:
+{% if synth_ca_bundle_src | length > 0 %}
+      - ./certs/corp-ca.pem:/certs/corp-ca.pem:ro
+{% endif %}
+{% if synth_folder_delivery_path | length > 0 %}
+      - {{ synth_folder_delivery_path }}:/delivery
+{% endif %}
+{% endif %}

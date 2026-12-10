@@ -1,0 +1,18 @@
+---
+- name: Set Docker repository path
+  ansible.builtin.set_fact:
+    docker_repo_os: "{{ 'fedora' if ansible_distribution == 'Fedora' else 'centos' }}"
+
+- name: Add Docker yum repository
+  ansible.builtin.yum_repository:
+    name: docker-ce-stable
+    description: Docker CE Stable
+    baseurl: "https://download.docker.com/linux/{{ docker_repo_os }}/{{ '$releasever' }}/$basearch/stable"
+    gpgkey: "https://download.docker.com/linux/{{ docker_repo_os }}/gpg"
+    gpgcheck: true
+    enabled: true
+
+- name: Install Docker packages
+  ansible.builtin.package:
+    name: "{{ docker_packages }}"
+    state: present
