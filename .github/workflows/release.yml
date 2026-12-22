@@ -43,8 +43,9 @@ jobs:
         include:
           - os: windows-latest
             target: --win
-          - os: macos-latest
-            target: --mac
+          # macOS temporarily disabled (hosted arm64 runner capacity failures); re-enable to restore dmg/zip
+          # - os: macos-latest
+          #   target: --mac
           - os: ubuntu-latest
             target: --linux
     runs-on: ${{ matrix.os }}

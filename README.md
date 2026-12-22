@@ -212,7 +212,7 @@ pm run start:wsl (adds --no-sandbox --disable-gpu) if the window fails to open u
 
 `npm run dist:win | dist:mac | dist:linux` builds installers into `dist/` locally (build each on its own OS).
 
-**CI** (`.github/workflows/ci.yml`) runs on every PR and push to `main`: unit tests, then an unpacked electron-builder packaging check on Windows, macOS and Linux. Nothing is published.
+**CI** (`.github/workflows/ci.yml`) runs on every PR and push to `main`: unit tests, then an unpacked electron-builder packaging check on Windows and Linux (macOS temporarily disabled). Nothing is published.
 
 ### Cutting a release
 
@@ -224,7 +224,7 @@ The version comes from the tag (it overrides `package.json` at build time). Tags
 
 Semver policy: MAJOR = breaking change to config or export formats; MINOR = new features; PATCH = fixes.
 
-Artifacts: Windows installer + portable `.exe` (x64); macOS `.dmg`/`.zip` (x64, arm64); Linux `AppImage` + `.deb` (x64). Verify a download with `sha256sum -c SHA256SUMS`.
+Artifacts: Windows installer + portable `.exe` (x64); Linux `AppImage` + `.deb` (x64). macOS builds are temporarily disabled in CI (hosted runner capacity failures); `npm run dist:mac` still works on a Mac. Verify a download with `sha256sum -c SHA256SUMS`.
 
 ### Unsigned builds
 
