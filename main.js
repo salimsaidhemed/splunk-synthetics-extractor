@@ -45,6 +45,7 @@ function client(conn) {
 function createWindow() {
   win = new BrowserWindow({
     width: 1280, height: 900, title: 'Splunk Synthetics Extractor',
+    icon: path.join(__dirname, 'build', 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
   win.setMenuBarVisibility(false);
@@ -238,5 +239,6 @@ ipcMain.handle('export:save', wrap(async ({ prefix, granularity, destination }) 
   return { destination: 'local', ok: true, files };
 }));
 
+if (process.platform === 'win32') app.setAppUserModelId('com.example.synthetics-extractor');
 app.whenReady().then(createWindow);
 app.on('window-all-closed', () => app.quit());
