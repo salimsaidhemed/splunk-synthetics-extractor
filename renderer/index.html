@@ -34,7 +34,49 @@
     <div class="actions">
       <button id="saveConn" type="button">Save</button>
       <button id="clearToken" type="button" class="secondary">Forget token</button>
+    </div>
+    <fieldset class="dest">
+      <legend>Default export destination</legend>
+      <label class="field">Save CSV/JSON exports to
+        <select id="destType"><option value="local">Local folder (choose each time)</option><option value="sharepoint">SharePoint (upload automatically)</option></select>
+      </label>
+      <div id="spFields">
+        <label class="field">SharePoint site URL <input id="spSite" placeholder="https://contoso.sharepoint.com/sites/Reports"></label>
+        <label class="field">Document library <span class="hint">optional, default library if blank</span><input id="spLibrary" placeholder="Documents"></label>
+        <label class="field">Folder in library <span class="hint">optional, created if missing</span><input id="spFolder" placeholder="Synthetics/Monthly"></label>
+        <label class="field">Azure AD application (client) ID <input id="msClient" placeholder="00000000-0000-0000-0000-000000000000"></label>
+        <label class="field">Tenant ID <span class="hint">or "organizations"</span><input id="msTenant" placeholder="organizations"></label>
+        <label class="field">Permissions (scopes) <span class="hint">advanced</span><input id="msScopes" placeholder="Sites.ReadWrite.All"></label>
+        <div class="actions">
+          <button id="msSignIn" type="button" class="secondary">Sign in</button>
+          <button id="msSignOut" type="button" class="secondary">Sign out</button>
+          <button id="spTest" type="button" class="secondary">Test location</button>
+        </div>
+      </div>
+      <div id="destStatus" class="muted"></div>
+      <div class="actions"><button id="saveDest" type="button">Save destination</button></div>
+    </fieldset>
+    <div class="actions">
       <button id="closeSettings" type="button" class="secondary push">Close</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="reportDlg">
+  <form method="dialog" class="dlg">
+    <h2>Report header</h2>
+    <p class="muted">Shown on the cover of the PDF report. Saved for next time.</p>
+    <label class="field">Title <input id="repTitle" placeholder="Service Availability Report" maxlength="200"></label>
+    <label class="field">Subtitle <span class="hint">optional</span><input id="repSubtitle" placeholder="e.g. Schedule 3 KPI 8/9 - monthly service review" maxlength="300"></label>
+    <label class="field">Prepared for <span class="hint">optional</span><input id="repCustomer" maxlength="200"></label>
+    <div class="actions">
+      <button id="pickLogo" type="button" class="secondary">Choose icon&hellip;</button>
+      <button id="clearLogo" type="button" class="secondary">Remove icon</button>
+      <span id="logoState" class="muted">No icon</span>
+    </div>
+    <p class="hint">PNG, JPG, GIF or SVG, up to 1 MB. Shown top-left of the cover.</p>
+    <div class="actions">
+      <button id="saveRep" type="button">Save</button>
+      <button id="closeRep" type="button" class="secondary push">Close</button>
     </div>
   </form>
 </dialog>
@@ -54,6 +96,7 @@
       </label>
       <label class="field">Interval override <span class="hint">min</span> <input id="intervalMin" placeholder="test frequency"></label>
       <label class="field">Data gap after <span class="hint">min</span> <input id="gapMin" value="30"></label>
+      <label class="field">Parallel fetches <span class="hint">1-8</span> <input id="conc" type="number" min="1" max="8" value="4"></label>
     </div>
     <div class="actions">
       <label class="check"><input type="checkbox" id="gapAsDown"> Count data gaps as downtime</label>
@@ -63,7 +106,7 @@
     <div class="grid maint">
       <label class="field">From <span class="hint">UTC</span><input type="datetime-local" id="mStart"></label>
       <label class="field">To <span class="hint">UTC</span><input type="datetime-local" id="mEnd"></label>
-      <label class="field wide">Note <span class="hint">optional</span><input id="mNote" placeholder="e.g. Planned patching"></label>
+      <label class="field wide">Note / justification <span class="hint">required if inside Business Hours</span><input id="mNote" placeholder="e.g. Planned patching"></label>
     </div>
     <div class="actions"><button id="addMaint" class="secondary">Add window</button></div>
     <ul id="maintList"></ul>
@@ -109,9 +152,15 @@
     </div>
     <div id="tTrends" class="pane hidden">
       <label class="field">Test <select id="trendTest"></select></label>
-      <h3>Daily availability (UTC)</h3><div id="chAvail" class="chart"></div>
-      <h3>Daily downtime (minutes)</h3><div id="chDown" class="chart"></div>
-      <h3>Average response time</h3><div id="chResp" class="chart"></div>
+      <label class="field">Breakdown
+        <select id="gran" class="gran">
+          <option value="day">By day</option><option value="week">By week</option><option value="month">By month</option>
+          <option value="quarter">By quarter</option><option value="half">Biannually (half-year)</option><option value="year">By year</option>
+        </select>
+      </label>
+      <h3 id="hAvail">Availability (UTC)</h3><div id="chAvail" class="chart"></div>
+      <h3 id="hDown">Downtime and planned maintenance</h3><div id="chDown" class="chart"></div>
+      <h3 id="hResp">Average response time</h3><div id="chResp" class="chart"></div>
     </div>
     <div id="tIncidents" class="pane hidden"><div class="tablewrap tall"><table id="incTable"><thead><tr><th>Test</th><th>Start (UTC)</th><th>End (UTC)</th><th>Minutes</th><th>Cause</th><th>Errors</th></tr></thead><tbody></tbody></table></div></div>
     <div id="tLocations" class="pane hidden">
@@ -123,11 +172,15 @@
 
     <h3>Export</h3>
     <div class="actions">
-      <input id="repTitle" placeholder="Report title" value="Service Availability Report">
-      <input id="repCustomer" placeholder="Prepared for (customer)">
+      <span class="muted">Breakdown: <b id="granName">By day</b> (change on the Trends tab)</span>
+      <button id="repSettings" class="secondary">Report header&hellip;</button>
       <button id="exportPdf" class="success" disabled>Export PDF report&hellip;</button>
+      <label class="muted">Destination
+        <select id="exportDest"><option value="default">Default</option><option value="local">Local folder</option><option value="sharepoint">SharePoint</option></select>
+      </label>
       <button id="export" class="success" disabled>Export CSV + JSON&hellip;</button>
     </div>
+    <div id="exportStatus" class="muted"></div>
     <p class="hint">CSV files (runs, summary, downtime, daily) are tidy tables ready for Power BI, Excel or Splunk; JSON has the complete data.</p>
   </section>
 </div>

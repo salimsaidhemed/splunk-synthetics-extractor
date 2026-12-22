@@ -2,6 +2,7 @@
 const fs = require('fs');
 const path = require('path');
 const { TeamsDelivery } = require('./teams');
+const { SharePointDelivery } = require('./sharepoint');
 
 // Fallback: copy the month's files to a local / mounted folder (e.g. an SMB or OneDrive-synced volume).
 class FolderDelivery {
@@ -35,4 +36,4 @@ function createDelivery(cfg, { log, dryRun = false, fetchImpl } = {}) {
   }
 }
 
-module.exports = { createDelivery, FolderDelivery };
+module.exports = { createDelivery, FolderDelivery, SharePointDelivery };

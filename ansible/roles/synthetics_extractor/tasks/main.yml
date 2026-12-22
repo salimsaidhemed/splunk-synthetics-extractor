@@ -38,6 +38,15 @@
         - { path: "{{ synth_app_dir }}/deploy", mode: "0755" }
         - { path: "{{ synth_app_dir }}/certs", mode: "0755" }
 
+    - name: Create the data directory (owned by the container user "node", uid 1000)
+      ansible.builtin.file:
+        path: "{{ synth_app_dir }}/data"
+        state: directory
+        owner: "{{ synth_data_uid }}"
+        group: "{{ synth_data_uid }}"
+        mode: "0755"
+      notify: Restart service
+
     - name: Verify the source tree on the control node is complete
       ansible.builtin.stat:
         path: "{{ playbook_dir }}/../src/service/cli.js"
@@ -57,6 +66,7 @@
         src: "{{ item.src }}"
         dest: "{{ synth_app_dir }}/{{ item.dest }}"
         mode: preserve
+        directory_mode: "0755"
       loop:
         - { src: "{{ playbook_dir }}/../Dockerfile", dest: Dockerfile }
         - { src: "{{ playbook_dir }}/../package.json", dest: package.json }
@@ -64,6 +74,26 @@
         - { src: "{{ playbook_dir }}/../.dockerignore", dest: .dockerignore }
         - { src: "{{ playbook_dir }}/../src/", dest: src/ }
       notify: Rebuild service
+
+    - name: Make the source readable by the container user (non-root "node")
+      ansible.builtin.file:
+        path: "{{ synth_app_dir }}/src"
+        state: directory
+        recurse: true
+        mode: "u=rwX,go=rX"
+      notify: Rebuild service
+
+    - name: Verify the source landed on the server
+      ansible.builtin.stat:
+        path: "{{ synth_app_dir }}/src/service/cli.js"
+      register: synth_src_remote
+
+    - name: Fail with a clear message if the copy is incomplete
+      ansible.builtin.assert:
+        that: synth_src_remote.stat.exists
+        fail_msg: "{{ synth_app_dir }}/src/service/cli.js is missing on the server after the copy; check the contents of {{ synth_app_dir }}/src."
+        quiet: true
+      when: not ansible_check_mode
 
     - name: Install corporate CA bundle
       ansible.builtin.copy:
@@ -112,6 +142,13 @@
     - name: Flush handlers before starting
       ansible.builtin.meta: flush_handlers
 
+    - name: Rebuild the image from the deployed source (no cache)
+      ansible.builtin.command: docker compose -p {{ synth_project_name }} build --no-cache
+      args:
+        chdir: "{{ synth_app_dir }}"
+      when: synth_force_rebuild | default(false) | bool
+      tags: [config]
+
     - name: Build and start the service
       community.docker.docker_compose_v2:
         project_src: "{{ synth_app_dir }}"
@@ -123,13 +160,35 @@
       tags: [config]
 
     - name: Validate the configuration inside the container
-      ansible.builtin.command: >-
-        docker compose -p {{ synth_project_name }} run --rm --no-deps synthetics-extractor node src/service/cli.js check
-      args:
-        chdir: "{{ synth_app_dir }}"
-      register: synth_check
-      changed_when: false
-      check_mode: false
+      block:
+        - name: Run the check
+          ansible.builtin.command: >-
+            docker compose -p {{ synth_project_name }} run --rm --no-deps synthetics-extractor node src/service/cli.js check
+          args:
+            chdir: "{{ synth_app_dir }}"
+          register: synth_check
+          changed_when: false
+          check_mode: false
+      rescue:
+        - name: Collect diagnostics (image contents, build context, compose config)
+          ansible.builtin.shell: |
+            echo "== source on host =="; ls -la src/service | head -20
+            echo "== .dockerignore =="; cat .dockerignore
+            echo "== image =="; docker images synthetics-extractor
+            echo "== image /app/src =="; docker run --rm --entrypoint ls synthetics-extractor:latest -R /app/src 2>&1 | head -30
+            echo "== build (no cache) COPY steps =="; docker compose -p {{ synth_project_name }} build --no-cache --progress=plain 2>&1 | grep -E 'COPY|transferring|ERROR' | head -20
+          args:
+            chdir: "{{ synth_app_dir }}"
+            executable: /bin/bash
+          register: synth_diag
+          changed_when: false
+          failed_when: false
+        - name: Show diagnostics
+          ansible.builtin.debug:
+            var: synth_diag.stdout_lines
+        - name: Fail
+          ansible.builtin.fail:
+            msg: "Container check failed: {{ (synth_check.stderr | default('')) | regex_replace('\\s+', ' ') | truncate(600) }}"
       tags: [config]
 
     - name: Show check result

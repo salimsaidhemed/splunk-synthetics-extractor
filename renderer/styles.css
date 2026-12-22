@@ -74,6 +74,8 @@ button.ghost{background:rgba(255,255,255,.14)}button.ghost:hover:not(:disabled){
 dialog{border:0;border-radius:12px;padding:0;width:min(480px,92vw);box-shadow:0 12px 40px rgba(0,0,0,.35);color:var(--text)}
 dialog::backdrop{background:rgba(15,27,45,.55)}
 .dlg{padding:20px 24px;display:flex;flex-direction:column;gap:12px}.dlg h2{margin:0}.dlg p{margin:0}
+.dest{border:1px solid #d5dbe6;border-radius:8px;padding:10px 14px;display:flex;flex-direction:column;gap:10px;margin:0}.dest legend{font-weight:700;font-size:13px;padding:0 6px}
+dialog#settings{max-height:92vh;overflow:auto}#exportStatus{margin-top:6px;white-space:pre-wrap}#exportStatus.bad{color:var(--red)}#exportStatus.good{color:var(--green)}#exportStatus.warnmsg{color:#a15c00}
 .tabs{display:flex;gap:4px;border-bottom:2px solid var(--line);margin-bottom:12px}
 .tab{background:none;color:var(--muted);border-radius:6px 6px 0 0;padding:8px 16px;border-bottom:3px solid transparent;margin-bottom:-2px}
 .tab:hover:not(:disabled){background:#eef3fb;color:var(--text)}
@@ -132,3 +134,4 @@ input[type=month],input[type=datetime-local]{padding-right:6px}
 @keyframes draw{from{stroke-dashoffset:2000}to{stroke-dashoffset:0}}
 dialog[open]{animation:cardIn .25s ease}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.gran{max-width:260px}

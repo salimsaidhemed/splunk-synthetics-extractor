@@ -7,6 +7,9 @@
     "start": "electron .",
     "start:wsl": "electron . --no-sandbox --disable-gpu",
     "test": "node --test",
+    "service": "node src/service/cli.js serve",
+    "service:run": "node src/service/cli.js run",
+    "service:check": "node src/service/cli.js check",
     "dist": "electron-builder",
     "dist:win": "electron-builder --win",
     "dist:mac": "electron-builder --mac",
@@ -52,5 +55,8 @@
   "devDependencies": {
     "electron": "^45.5.0",
     "electron-builder": "^26.18.0"
+  },
+  "dependencies": {
+    "@azure/msal-node": "^7.2.5"
   }
 }

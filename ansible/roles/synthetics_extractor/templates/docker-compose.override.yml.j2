@@ -2,12 +2,12 @@
 services:
   synthetics-extractor:
     restart: unless-stopped
-{% if synth_ca_bundle_src | length > 0 or synth_folder_delivery_path | length > 0 %}
     volumes:
+      # Exports (YYYY-MM folders), state.json and outbox are visible on the host under {{ synth_app_dir }}/data
+      - ./data:/data
 {% if synth_ca_bundle_src | length > 0 %}
       - ./certs/corp-ca.pem:/certs/corp-ca.pem:ro
 {% endif %}
 {% if synth_folder_delivery_path | length > 0 %}
       - {{ synth_folder_delivery_path }}:/delivery
-{% endif %}
 {% endif %}

@@ -29,3 +29,4 @@ synth_config:
 
 # Mount a host folder at /delivery for delivery type "folder"
 synth_folder_delivery_path: ""
+synth_data_uid: 1000              # uid of the 'node' user in the image; owns the host data folder

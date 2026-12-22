@@ -57,11 +57,15 @@ function businessHoursOverlapMinutes(start, end) {
   return total;
 }
 
-function normaliseMaintenance(windows, periodStart, periodEnd) {
+function listMaintenance(windows, periodStart, periodEnd) {
   const valid = (windows || [])
-    .map((w) => ({ start: Date.parse(w.start), end: Date.parse(w.end), note: w.note || '' }))
+    .map((w) => ({ start: Date.parse(w.start), end: Date.parse(w.end), note: String(w.note || '').trim() }))
     .filter((w) => Number.isFinite(w.start) && Number.isFinite(w.end) && w.end > w.start);
-  return mergeIntervals(clipIntervals(valid, periodStart, periodEnd));
+  return clipIntervals(valid, periodStart, periodEnd);
+}
+
+function normaliseMaintenance(windows, periodStart, periodEnd) {
+  return mergeIntervals(listMaintenance(windows, periodStart, periodEnd));
 }
 
 const MANUAL_RE = /manual|run_?now|try/i;
@@ -135,9 +139,20 @@ function computeAvailability({ test, runs, periodStart, periodEnd, maintenance =
   const gaps = clipIntervals(gapsRaw, periodStart, periodEnd);
 
   const maint = normaliseMaintenance(maintenance, periodStart, periodEnd);
+  const maintList = listMaintenance(maintenance, periodStart, periodEnd).sort((x, y) => x.start - y.start);
   const periodMinutes = (periodEnd - periodStart) / MIN;
   const maintenanceMinutes = sumMinutes(maint);
-  const totalMinutes = periodMinutes - maintenanceMinutes; // TM
+  // UTC days with no runs are unmonitored: excluded from TM unless gaps are counted as downtime.
+  const DAYMS = 86400000;
+  const runDays = new Set(used.map((r) => Math.floor(r.ts / DAYMS)));
+  const unmonitored = [];
+  if (!gapAsDown) {
+    for (let d = Math.floor(periodStart / DAYMS); d * DAYMS < periodEnd; d++) {
+      if (!runDays.has(d)) unmonitored.push({ start: Math.max(d * DAYMS, periodStart), end: Math.min((d + 1) * DAYMS, periodEnd) });
+    }
+  }
+  const unmonitoredMinutes = sumMinutes(subtractIntervals(mergeIntervals(unmonitored), maint));
+  const totalMinutes = periodMinutes - maintenanceMinutes - unmonitoredMinutes; // TM
 
   const failedDown = subtractIntervals(failed, maint).map((i) => ({ ...i, cause: 'failed' }));
   let gapDown = [];
@@ -164,6 +179,7 @@ function computeAvailability({ test, runs, periodStart, periodEnd, maintenance =
     gapAsDown,
     periodMinutes,
     maintenanceMinutes,
+    unmonitoredMinutes,
     totalMinutes,
     downtimeMinutes,
     failedDowntimeMinutes: failedMinutes,
@@ -175,7 +191,10 @@ function computeAvailability({ test, runs, periodStart, periodEnd, maintenance =
     avgDurationMs: durations.length ? durations.reduce((a, b) => a + b, 0) / durations.length : null,
     maxDurationMs: durations.length ? Math.max(...durations) : null,
     dataGaps: gaps.map((g) => ({ start: new Date(g.start).toISOString(), end: new Date(g.end).toISOString(), minutes: (g.end - g.start) / MIN })),
-    maintenanceWindows: maint.map((m) => ({ start: new Date(m.start).toISOString(), end: new Date(m.end).toISOString(), minutes: (m.end - m.start) / MIN, businessHoursMinutes: businessHoursOverlapMinutes(m.start, m.end) })),
+    maintenanceWindows: maintList.map((m) => {
+      const bh = businessHoursOverlapMinutes(m.start, m.end);
+      return { start: new Date(m.start).toISOString(), end: new Date(m.end).toISOString(), minutes: (m.end - m.start) / MIN, businessHoursMinutes: bh, justification: m.note, withinBusinessHours: bh > 0 };
+    }),
     downtimePeriods: downtimePeriods.map((d) => ({
       start: new Date(d.start).toISOString(),
       end: new Date(d.end).toISOString(),
@@ -183,10 +202,10 @@ function computeAvailability({ test, runs, periodStart, periodEnd, maintenance =
       cause: d.cause,
       errors: (d.causes || []).join(' | '),
     })),
-    warnings: maint
+    warnings: maintList
       .filter((m) => businessHoursOverlapMinutes(m.start, m.end) > 0)
-      .map((m) => `Maintenance window ${new Date(m.start).toISOString()} - ${new Date(m.end).toISOString()} overlaps Business Hours (Mon-Fri 09:00-17:00 GMT); Permitted Maintenance must be outside them.`),
+      .map((m) => `Maintenance window ${new Date(m.start).toISOString()} - ${new Date(m.end).toISOString()} overlaps Business Hours (Mon-Fri 09:00-17:00 GMT) by ${businessHoursOverlapMinutes(m.start, m.end)} min and is excluded as an exception${m.note ? ' - justification: ' + m.note : ' - NO JUSTIFICATION PROVIDED'}.`),
   };
 }
 
-module.exports = { computeAvailability, mergeIntervals, subtractIntervals, clipIntervals, sumMinutes, businessHoursOverlapMinutes };
+module.exports = { listMaintenance, computeAvailability, mergeIntervals, subtractIntervals, clipIntervals, sumMinutes, businessHoursOverlapMinutes };
