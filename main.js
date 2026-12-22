@@ -45,6 +45,7 @@ function client(conn) {
 function createWindow() {
   win = new BrowserWindow({
     width: 1280, height: 900, title: 'Splunk Synthetics Extractor',
+    icon: path.join(__dirname, 'build', 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
   win.setMenuBarVisibility(false);
