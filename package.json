@@ -28,28 +28,38 @@
       "buildResources": "build",
       "output": "dist"
     },
+    "artifactName": "${productName}-${version}-${os}-${arch}.${ext}",
+    "npmRebuild": false,
     "win": {
       "target": [
-        "nsis",
-        "portable"
+        { "target": "nsis", "arch": ["x64"] },
+        { "target": "portable", "arch": ["x64"] }
       ]
+    },
+    "nsis": {
+      "artifactName": "${productName}-${version}-win-${arch}-setup.${ext}"
+    },
+    "portable": {
+      "artifactName": "${productName}-${version}-win-${arch}-portable.${ext}"
     },
     "mac": {
       "target": [
-        "dmg",
-        "zip"
+        { "target": "dmg", "arch": ["x64", "arm64"] },
+        { "target": "zip", "arch": ["x64", "arm64"] }
       ],
       "category": "public.app-category.developer-tools"
     },
     "linux": {
       "target": [
-        "AppImage",
-        "deb"
+        { "target": "AppImage", "arch": ["x64"] },
+        { "target": "deb", "arch": ["x64"] }
       ],
       "category": "Utility",
-      "maintainer": "Synthetics Extractor"
+      "maintainer": "Synthetics Extractor <noreply@users.noreply.github.com>"
     }
   },
+  "author": "Synthetics Extractor <noreply@users.noreply.github.com>",
+  "homepage": "https://github.com/salimsaidhemed/splunk-synthetics-extractor",
   "license": "UNLICENSED",
   "private": true,
   "devDependencies": {

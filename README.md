@@ -208,10 +208,27 @@ pm install so Electron's binary can download.
 - Use 
 pm run start:wsl (adds --no-sandbox --disable-gpu) if the window fails to open under WSLg.
 
-## Packaging & CI
+## Packaging, CI & releases
 
-`npm run dist:win | dist:mac | dist:linux` builds installers into `dist/` (electron-builder; build each on its own OS). `.github/workflows/build.yml` runs the tests and builds all three on GitHub Actions for every push/PR (download from the run's *Artifacts*). Pushing a tag such as `v1.0.0` also publishes them as a GitHub Release. Builds are unsigned: Windows shows a SmartScreen warning, macOS needs right-click > Open (add signing secrets to avoid this).
+`npm run dist:win | dist:mac | dist:linux` builds installers into `dist/` locally (build each on its own OS).
 
+**CI** (`.github/workflows/ci.yml`) runs on every PR and push to `main`: unit tests, then an unpacked electron-builder packaging check on Windows, macOS and Linux. Nothing is published.
+
+### Cutting a release
+
+1. Merge everything to `main`. Optionally bump `package.json`: `npm version X.Y.Z --no-git-tag-version` (via a PR).
+2. Tag and push: `git tag vX.Y.Z && git push origin vX.Y.Z`
+3. `.github/workflows/release.yml` validates the tag, runs the tests, builds all platforms, and publishes a GitHub Release with auto-generated notes, the installers and `SHA256SUMS`.
+
+The version comes from the tag (it overrides `package.json` at build time). Tags must be `vMAJOR.MINOR.PATCH`; a suffix such as `v1.2.0-rc.1` is published as a **pre-release**. Invalid tags fail the run.
+
+Semver policy: MAJOR = breaking change to config or export formats; MINOR = new features; PATCH = fixes.
+
+Artifacts: Windows installer + portable `.exe` (x64); macOS `.dmg`/`.zip` (x64, arm64); Linux `AppImage` + `.deb` (x64). Verify a download with `sha256sum -c SHA256SUMS`.
+
+### Unsigned builds
+
+By default the builds are **unsigned**: Windows SmartScreen shows "unknown publisher" (More info > Run anyway); macOS Gatekeeper blocks the app (right-click > Open, or `xattr -cr "Synthetics Extractor.app"`). To sign, add repository secrets: `MAC_CSC_LINK`, `MAC_CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID` (macOS signing + notarisation) and `WIN_CSC_LINK`, `WIN_CSC_KEY_PASSWORD` (Windows). They are picked up automatically when set.
 ## Ansible deployment
 
 See [ansible/README.md](ansible/README.md) to deploy the service to a headless Linux server with secrets in Ansible Vault.
